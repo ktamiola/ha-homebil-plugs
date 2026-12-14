@@ -62,7 +62,7 @@ See [`docs/RUNBOOK.md`](docs/RUNBOOK.md) for the full step-by-step and
 
 ## As-built status
 
-Two Hombli HBSS-3200 plugs are live and cloud-free - OpenBeken `1.18.322`, flashed
+Three Hombli HBSS-3200 plugs are live and cloud-free - OpenBeken `1.18.322`, flashed
 OTA via the `hombli-hbss-3109-smart-socket-v1.3.5` profile (stock fw 1.3.5), MQTT on
 Mosquitto/HAOS, 20 Home Assistant entities each (relay + voltage/current/power/
 apparent/reactive/power-factor + energy suite), relay control validated both ways,
@@ -72,17 +72,21 @@ apparent/reactive/power-factor + energy suite), relay control validated both way
 | --- | --- | --- | --- | --- | --- |
 | 1 | `7c:f6:66:97:19:26` | `192.168.0.109` | "Aquarium Light Switch" | `obk66971926` (flashed before `ShortName`) | voltage aligned to plug 2; current and power factors copied from plug 2 |
 | 2 | `f8:17:2d:6e:91:e3` | `192.168.0.177` | "Coffee Machine Switch" | `hombli_91e3` (clean - `ShortName` set pre-discovery) | measured on this unit: voltage against a multimeter, current and power against a heat gun |
+| 3 | `f8:17:2d:6e:8c:5c` | `192.168.0.229` | "Washing Machine Switch" | `hombli_8c5c` (clean - `ShortName` set pre-discovery) | model factors copied from plug 2 (voltage/current/power); hair dryer as the load carrier |
 
 Calibration (2026-12-14): voltage is good to about 1 %; power and current rest on an
 estimate of the heat gun's draw and are good to 5-7 % on plug 2, plus a few percent of
-unit-to-unit spread on plug 1. The firmware defaults read 6-14 % high on this hardware.
+unit-to-unit spread on plugs 1 and 3 (which copy plug 2's factors). The firmware
+defaults read 6-14 % high on this hardware.
 Values, method and how to apply them to the next plug are in
 [`docs/RUNBOOK.md`](docs/RUNBOOK.md) section 5.
 
-Plug 2 took the `ShortName`-before-discovery path, so its entity ids are clean
-(`switch.hombli_91e3_1`); plug 1 kept its MAC-derived ids. See
-[`docs/troubleshooting.md`](docs/troubleshooting.md) for the Safe-Mode / placement
-traps hit on plug 2 and the calibration traps.
+Plugs 2 and 3 took the `ShortName`-before-discovery path, so their entity ids are
+clean (`switch.hombli_91e3_1`, `switch.hombli_8c5c_1`); plug 1 kept its MAC-derived
+ids. Plug 3's OTA needed two full cloudcutter retries before the exploit's auth key
+landed. See [`docs/troubleshooting.md`](docs/troubleshooting.md) for the Safe-Mode /
+placement traps, the stage-2 auth-key retry, the BL0937 stall, and the calibration
+traps.
 
 
 > Safety: never flash a plug while it is connected to mains. The OTA path does not

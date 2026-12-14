@@ -59,6 +59,12 @@ Choreography (the plug must be close to the dongle):
 To enter AP mode: hold the button until fast blink, release, hold again until
 slow blink; or toggle power ~3x to fast blink then ~3x more to slow blink.
 
+If stage 2 ends with `PSKKEY/AUTHKEY do not match device - Padding is incorrect`, the
+exploit's key did not land (the cloud is cut and the plug joins `cloudcutterflash`,
+but cloudcutter can't decrypt its firmware request). Just re-run `flash-plug.sh` and
+repeat both AP-mode stages - it is flaky, and the 3rd plug needed two full retries
+before the key landed. See [troubleshooting.md](troubleshooting.md).
+
 ## 3. Configure OpenBeken
 
 Associate the dongle to the `OpenBK7231T_<mac>` AP with a **static IP** so the
@@ -147,6 +153,7 @@ As applied:
 | --- | --- | --- |
 | 2 `hombli_91e3` | measured (0.119827121) | measured (model values) |
 | 1 `obk66971926` | aligned to plug 2 on the same circuit (0.117007665) | copied from plug 2 |
+| 3 `hombli_8c5c` | model value (0.119827121) | copied from plug 2 (model values); hair dryer as the load carrier |
 
 ### Apply it to a plug
 

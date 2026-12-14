@@ -79,6 +79,36 @@ BL0937 driver has its first reading, `/cm` does not report the refusal, and the 
 sent `VoltageSet` about a second after starting the driver. `configure-openbeken.sh`
 now waits first. Either way, check what is stored with `calibrate-plug.py coeffs`.
 
+## OTA + calibration (3rd plug: `f8:17:2d:6e:8c:5c`, Washing Machine Switch)
+
+**Stage 2 ends with `PSKKEY/AUTHKEY do not match device - Padding is incorrect`.**
+The cloud is already cut and the plug *does* join `cloudcutterflash` and request
+firmware (`Processing endpoint /v1/url_config`), but cloudcutter can't decrypt the
+reply: the key-overwrite half of the exploit did not land, so the plug is using an
+auth key cloudcutter does not know. It is flaky, not fatal - **re-run the whole
+cloudcutter flow** (`flash-plug.sh`, both AP-mode stages); each run generates a fresh
+key. Plug 3 took **two full retries** before it landed and the firmware downloaded
+(17..98 %, `Device MAC f8:17:2d:6e:8c:5c ... Done.`). An earlier session saw this same
+unit associate to `cloudcutterflash` but never finish the WPA handshake (it TX'd from
+a different MAC than its AP BSSID); that cleared on its own after the plug sat and
+cold-booted, so if stage 2 stalls at association, let it cold-boot and retry rather
+than assuming the unit is unflashable.
+
+**Energy readings + relay both go blank mid-session (BL0937 stall).** On plug 3,
+`Status 8` came back empty *and* the relay stopped answering `POWER`/`setChannel`
+partway through calibration (after back-to-back relay toggling; `LoadAvg` was low).
+Re-apply the pin roles and restart the driver over HTTP and both recover at once:
+`GET /cm?cmnd=backlog SetPinRole 7 BL0937CF; SetPinRole 8 BL0937CF1; SetPinRole 24 BL0937SEL; SetPinRole 26 Rel; SetPinChannel 26 1; startDriver BL0937`.
+It survived a `restart` afterwards (pins persist in flash and the startup command
+re-runs `startDriver BL0937`), so it was a one-off, not a persistence problem.
+
+**`pkill -f "wpa_supplicant.*<iface>"` run inline over SSH kills your own shell.**
+When associating the dongle to the config AP, the remote command string contains both
+`wpa_supplicant` and the interface name, so `pkill -f` matches the launching shell's
+own argv and the SSH session dies instantly (`exit 255`, sub-second). Put the
+association in a **script file** on the host (its argv is `bash obk-assoc.sh`, which
+the pattern can't match), not an inline `ssh host '...'` command.
+
 ## Calibration (plug 2, 2026-12-14)
 
 **A rating label is not a reference load.** Three candidates that looked usable and
