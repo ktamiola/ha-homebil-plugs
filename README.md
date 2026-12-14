@@ -44,7 +44,8 @@ OpenBeken Web App to apply it; the `BL0937` driver auto-starts from these roles.
 
 ```
 firmware/        OpenBeken pin profile (hombli-hbss-3200.json) + reference autoexec.bat
-scripts/         flash-plug.sh (cloudcutter launcher), configure-openbeken.sh (HTTP config)
+scripts/         flash-plug.sh (cloudcutter launcher), configure-openbeken.sh (HTTP config),
+                 calibrate-plug.py (energy-meter calibration)
 docs/            RUNBOOK.md (as-built end to end) + troubleshooting.md
 ```
 
@@ -52,8 +53,9 @@ docs/            RUNBOOK.md (as-built end to end) + troubleshooting.md
 
 1. On `evox2`: install cloudcutter prerequisites, attach the dedicated USB Wi-Fi dongle, `loginctl enable-linger`.
 2. `scripts/flash-plug.sh` + put the plug into AP mode twice; `tuya-cloudcutter` detaches it from Tuya and flashes OpenBeken OTA.
-3. `scripts/configure-openbeken.sh` applies pins, MQTT, startup, baseline calibration, and Wi-Fi.
+3. `scripts/configure-openbeken.sh` applies pins, MQTT, startup, a rough voltage baseline, and Wi-Fi.
 4. On HAOS: Mosquitto add-on + MQTT integration; the plug auto-discovers as a switch + energy sensors; add it to the Energy Dashboard.
+5. `scripts/calibrate-plug.py --ip <plug> apply-model` writes the model calibration for the energy meter.
 
 See [`docs/RUNBOOK.md`](docs/RUNBOOK.md) for the full step-by-step and
 [`docs/troubleshooting.md`](docs/troubleshooting.md) for the traps.
@@ -66,15 +68,21 @@ Mosquitto/HAOS, 20 Home Assistant entities each (relay + voltage/current/power/
 apparent/reactive/power-factor + energy suite), relay control validated both ways,
 `energy_total` on the Energy Dashboard (heating/water sources untouched):
 
-| Plug | MAC | LAN IP | HA device | Entity base | Voltage |
+| Plug | MAC | LAN IP | HA device | Entity base | Energy-meter calibration |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `7c:f6:66:97:19:26` | `192.168.0.109` | "Aquarium Light Switch" | `obk66971926` (flashed before `ShortName`) | ~231 V |
-| 2 | `f8:17:2d:6e:91:e3` | `192.168.0.177` | "Hombli Plug 91e3" | `hombli_91e3` (clean - `ShortName` set pre-discovery) | ~229 V |
+| 1 | `7c:f6:66:97:19:26` | `192.168.0.109` | "Aquarium Light Switch" | `obk66971926` (flashed before `ShortName`) | voltage aligned to plug 2; current and power factors copied from plug 2 |
+| 2 | `f8:17:2d:6e:91:e3` | `192.168.0.177` | "Coffee Machine Switch" | `hombli_91e3` (clean - `ShortName` set pre-discovery) | measured on this unit: voltage against a multimeter, current and power against a heat gun |
 
-Current/power calibration on both is pending a known load. Plug 2 took the
-`ShortName`-before-discovery path, so its entity ids are clean (`switch.hombli_91e3_1`);
-plug 1 kept its MAC-derived ids. See [`docs/troubleshooting.md`](docs/troubleshooting.md)
-for the Safe-Mode / placement traps hit on plug 2.
+Calibration (2026-12-14): voltage is good to about 1 %; power and current rest on an
+estimate of the heat gun's draw and are good to 5-7 % on plug 2, plus a few percent of
+unit-to-unit spread on plug 1. The firmware defaults read 6-14 % high on this hardware.
+Values, method and how to apply them to the next plug are in
+[`docs/RUNBOOK.md`](docs/RUNBOOK.md) section 5.
+
+Plug 2 took the `ShortName`-before-discovery path, so its entity ids are clean
+(`switch.hombli_91e3_1`); plug 1 kept its MAC-derived ids. See
+[`docs/troubleshooting.md`](docs/troubleshooting.md) for the Safe-Mode / placement
+traps hit on plug 2 and the calibration traps.
 
 
 > Safety: never flash a plug while it is connected to mains. The OTA path does not

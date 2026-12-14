@@ -87,7 +87,8 @@ It sends (all via `GET /cm?cmnd=...`):
   MQTT topic base and the HA `entity_id`s; default is `obk<mac>`), `FriendlyName`.
 - MQTT: `MqttHost/MqttUser/MqttPassword/MqttClient/MqttGroup`.
 - `SetupEnergyStats 1 60 60 0` and a boot `StartupCommand "backlog startDriver NTP; startDriver BL0937; SetupEnergyStats 1 60 60 0; scheduleHADiscovery 10"`.
-- `VoltageSet 230` baseline, then `SSID1`/`Password1` and `restart`.
+- `VoltageSet 230` as a rough placeholder (section 5 replaces it), then
+  `SSID1`/`Password1` and `restart`.
 
 Device roles map (verified): `P6 WifiLED_n, P7 BL0937CF, P8 BL0937CF1, P10 Btn, P24 BL0937SEL, P26 Rel`.
 
@@ -115,15 +116,89 @@ voltage/current/power/apparent/reactive/power-factor and the energy suite
 
 ## 5. Calibration
 
-Factory calibration does not survive. Voltage was set to a 230 V baseline
-(reads ~231 V). For current/power, connect a known resistive load (e.g. a
-2000 W kettle), turn it on, and set the measured values - they persist:
+OpenBeken's stock BL0937 factors read high on this hardware (voltage +10.6 %, current
++6.3 %, power +13.7 % on plug 2). The model values below were measured on plug 2
+(`hombli_91e3`) on 2026-12-14 and live in
+[`../scripts/calibrate-plug.py`](../scripts/calibrate-plug.py) as `MODEL`:
+
+| Factor (per pulse in a 1 s window) | Firmware default | Model value | Reference |
+| --- | --- | --- | --- |
+| Voltage (V) | 0.13253012 | 0.119827121 | multimeter reading of 234 V matched to the plug's 1 Hz log; about 1 % |
+| Current (A) | 0.0118577075 | 0.0111533916 | derived from power, power factor 1 on a heater |
+| Power (W) | 1.5 | 1.31879604 | heat gun stage II taken as 1690 W at 230 V; an estimate, 5-7 % |
+
+**Where the power reference comes from.** The load was an 1800 W two-stage heat gun.
+Measured cold at its plug it is 56 ohm at stage I and 37 ohm at stage II, which
+accounts for only about 1430 W at 230 V. On the plug, stage I drew 61.3 % of stage II
+at equal voltage, against 66 % for those heater paths alone, so stage II carries a fan
+circuit that a multimeter cannot see through its rectifier. The label's lower
+tolerance limit (-10 %) puts stage II at 1620 W or more; a fan circuit of at most
+about 350 W on top of the heater paths puts it at 1750 W or less; 1690 W was used.
+It cannot plausibly be below about 1480 W (heater paths plus the stage ratio) or
+above about 1890 W (label +5 %).
+
+**Units differ.** On the same circuit, plug 1 needed a voltage factor 2.35 % below
+plug 2's to read the same voltage. A factor copied from another unit therefore carries
+a few percent of unit-to-unit spread on top of the reference uncertainty.
+
+As applied:
+
+| Plug | Voltage | Current, power |
+| --- | --- | --- |
+| 2 `hombli_91e3` | measured (0.119827121) | measured (model values) |
+| 1 `obk66971926` | aligned to plug 2 on the same circuit (0.117007665) | copied from plug 2 |
+
+### Apply it to a plug
 
 ```bash
-curl -s -G http://<plug>/cm --data-urlencode 'cmnd=VoltageSet 230'
-curl -s -G http://<plug>/cm --data-urlencode 'cmnd=PowerSet 2000'
-curl -s -G http://<plug>/cm --data-urlencode 'cmnd=CurrentSet 8.7'
+# new plug, once it is on the LAN; power and current need any load of 5 W or more
+# running through the plug (the command says so if there is none)
+scripts/calibrate-plug.py --ip <plug> apply-model
+
+# better voltage if a calibrated plug sits on the same circuit and carries no load
+scripts/calibrate-plug.py --ip <plug> apply-model --align-voltage-to 192.168.0.177
+
+scripts/calibrate-plug.py --ip <plug> coeffs          # what is stored, read from flash
 ```
+
+To make another plug agree with plug 2 on power and current to a few tenths of a
+percent, run the same heat gun on it. As seen by the calibrated plug 2 it is 19.573 mS
+at stage I and 31.947 mS at stage II (watts = siemens x volts^2). Switch the plug's
+relay off, plug the gun in with its switch at stage I, point it into free air, then:
+
+```bash
+scripts/calibrate-plug.py --ip <plug> load-run --siemens 0.019573
+```
+
+The relay is switched off again on every exit path, and a timer inside the plug cuts
+the power after 200 s even if the script or the network dies.
+
+### Refine it with a plug-in meter
+
+A plug-in power meter (for example Brennenstuhl PM 231 E CH, +/- 1 %) removes the
+5-7 %. Put it in line with the plug through a power strip rather than stacking the
+two, run a steady heater, read the meter, and run this straight away with what it
+shows while the heater is still on:
+
+```bash
+scripts/calibrate-plug.py --ip <plug> match --voltage 231.4 --power 2043 --current 8.83
+```
+
+Then copy the new factors into `MODEL` and re-run `apply-model` on the other plugs.
+
+### Firmware behaviour to know (OpenBeken 1.18.322)
+
+- `VoltageSet` / `CurrentSet` / `PowerSet` store `value / raw`, where `raw` is the
+  pulse count of the single latest 1 s window. A Set is a one-window snapshot, and
+  there is no command that sets a factor directly. The script instead asks for
+  `reading x wanted / current`, reads the stored factor back from flash and repeats
+  until it is right, so any load works as the carrier.
+- `GET /cm?cmnd=...` never reports a rejected command; `POST /api/cmnd` does. A Set is
+  rejected while the driver has no reading: no load for power and current, or the first
+  seconds after the driver starts.
+- The factors sit in the config blob at flash `0x1E1000 + 0x498` (three floats) and
+  reach flash within about a second. A zero there means "firmware default".
+- Readings show occasional one-second dips of 2-4 %; use trimmed statistics.
 
 ## 6. Per-plug rollout checklist
 
@@ -135,7 +210,9 @@ curl -s -G http://<plug>/cm --data-urlencode 'cmnd=CurrentSet 8.7'
    (unique `SHORTNAME` per plug - set it here so entity_ids are clean).
 4. Confirm it joins Wi-Fi + MQTT (`State` -> `MqttCount`/`RSSI`), find it on the
    LAN by MAC (`ip neigh | grep <mac prefix>`), rename device, add its
-   `energy_total` to the Energy Dashboard, calibrate with a load.
+   `energy_total` to the Energy Dashboard.
+5. Apply the model calibration: `scripts/calibrate-plug.py --ip <lan ip> apply-model`
+   with any load of 5 W or more running through the plug (section 5).
 
 > **Two rollout rules learned on plug 2 (`f8:17:2d:6e:91:e3`):**
 > - **First Wi-Fi join must be near the router.** Configuring next to the flashing

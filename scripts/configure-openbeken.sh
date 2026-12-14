@@ -46,7 +46,10 @@ echo "[4/6] energy stats + boot startup command"
 cm 'SetupEnergyStats 1 60 60 0'
 cm 'StartupCommand "backlog startDriver NTP; startDriver BL0937; SetupEnergyStats 1 60 60 0; scheduleHADiscovery 10"'
 
-echo "[5/6] baseline voltage calibration (refine later with a known load)"
+echo "[5/6] rough voltage baseline (replaced by calibrate-plug.py once the plug is on the LAN)"
+# VoltageSet is rejected until the BL0937 driver has its first reading, and /cm does
+# not report the rejection, so give the driver a few seconds first.
+sleep 3
 cm "VoltageSet ${NOMINAL_V}"
 
 echo "[6/6] Wi-Fi + reboot (plug leaves the config AP and joins your LAN)"
@@ -55,3 +58,5 @@ cm "Password1 ${WIFI_PASS}"
 cm 'restart'
 
 echo "Done. The plug will reboot, join '${WIFI_SSID}', connect to MQTT at ${MQTT_HOST}, and publish HA discovery ~10s later."
+echo "Next: once it is on the LAN, apply the model calibration from a machine that can reach it:"
+echo "  scripts/calibrate-plug.py --ip <lan ip> apply-model    (see docs/RUNBOOK.md section 5)"

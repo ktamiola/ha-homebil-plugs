@@ -35,8 +35,10 @@ device + re-discover.
 connected, and the HA MQTT integration must already be set up. Re-trigger with
 `GET /cm?cmnd=scheduleHADiscovery 1`, then search HA for the device.
 
-**Voltage reads way high (e.g. 268 V).** Factory calibration is gone; set
-`VoltageSet 230` (baseline) and do a load-based `PowerSet`/`CurrentSet`.
+**Voltage reads way high (e.g. 260-268 V).** That is the firmware-default voltage
+factor, about 10 % high on this hardware: no calibration is stored. Check with
+`scripts/calibrate-plug.py --ip <plug> coeffs` and apply the model calibration
+(RUNBOOK section 5).
 
 ## Post-flash onboarding (2nd plug: `f8:17:2d:6e:91:e3`, OpenBeken already on)
 
@@ -69,8 +71,33 @@ after hosting the stage-2 AP (`Cannot find device wlx...`) and returns within a 
 seconds - just re-run the station association. Killing the dongle's `wpa_supplicant`
 over SSH occasionally blips the link (`exit 255`); it is harmless, retry.
 
-**Calibration lost after Safe Mode.** `VoltageSet`/`PowerSet` may not survive
-Safe-Mode cycling; re-apply `VoltageSet 230` once the plug is back on the LAN.
+**Baseline `VoltageSet` not in effect after configuring.** Plug 2 came back from its
+Safe-Mode detour reading 260 V, i.e. on the default factor. This was first blamed on
+Safe Mode, but calibration sits in the same config blob as the Wi-Fi credentials,
+which survived. More likely the command was rejected: a Set is refused until the
+BL0937 driver has its first reading, `/cm` does not report the refusal, and the script
+sent `VoltageSet` about a second after starting the driver. `configure-openbeken.sh`
+now waits first. Either way, check what is stored with `calibrate-plug.py coeffs`.
+
+## Calibration (plug 2, 2026-12-14)
+
+**A rating label is not a reference load.** Three candidates that looked usable and
+were not:
+- Basetech LSL-919 soldering station, "30 W (max. 130 W)": temperature-controlled, so
+  130 W is only the heat-up ceiling and nothing is steady.
+- Heat gun or hair dryer: the fan circuit sits behind a rectifier, so the resistance
+  measured at the plug under-reports the load (37 ohm suggests 1430 W; the gun draws
+  about 1690 W at 230 V).
+- Bench power supply: its display shows the DC output, not the mains input.
+
+**The mains moves while you measure.** With no load it ranged from about 232 to 239 V
+during the session, in step on both plugs. Match a multimeter reading to the plug's reading of the same
+minute (`calibrate-plug.py --log file.csv sample`), not to a later one.
+
+**A loaded plug reads lower than its neighbours.** With 7.2 A on plug 2 its voltage
+fell from about 234 to 225 V (roughly 1.15 ohm upstream), and plug 1 saw about 70 % of
+that drop, so most of it is in wiring the two share. Align voltages between plugs
+only while the reference plug carries no load.
 
 **Patched stock firmware (no OTA).** 2023+ units may ship a patched Tuya SDK that
 cloudcutter can't exploit. Fallback is serial flashing with `ltchiptool`/`tyutool`
