@@ -1,0 +1,74 @@
+# ha-homebil-plugs
+
+Fully local, cloud-free control of **Hombli HBSS-3200 "Smart Swiss Socket"** plugs.
+
+The HBSS-3200 is a Tuya `WB2S` module = **Beken BK7231T** Wi-Fi MCU + a **BL0937**
+energy-metering chip (relay, button, Wi-Fi LED). This project replaces the stock
+Tuya firmware with the open-source **OpenBeken** firmware and integrates the plugs
+into **Home Assistant** over MQTT - no Tuya/Smart Life cloud, no Bluetooth
+(the chip has no BLE flashing path; flashing is Wi-Fi OTA or wired serial).
+
+## Why not "firmware over Bluetooth"?
+
+The BK7231T cannot be flashed over Bluetooth. We instead flash the mature,
+purpose-built **OpenBeken** over the air using
+[`tuya-cloudcutter`](https://github.com/tuya-cloudcutter/tuya-cloudcutter)
+(Wi-Fi exploit, no opening the plug). After flashing, all control and telemetry
+runs locally over your LAN via MQTT.
+
+## Hardware / host roles
+
+| Role | Host | Notes |
+| --- | --- | --- |
+| OTA flashing + orchestration | `evox2` (Ubuntu 26.04, `192.168.0.244`) | passwordless sudo |
+| Dedicated cloudcutter radio | TP-Link 802.11ac USB dongle on `evox2` (`wlx105a957e6e84`) | kept separate from the server's `wlp195s0` uplink so SSH survives the flash |
+| MQTT broker + Home Assistant | `ha` / `homeassistant.local` (`192.168.0.101`, HAOS) | Mosquitto add-on + MQTT integration |
+
+## Device profile (BK7231T + BL0937)
+
+Verified pin map for the Hombli Swiss Socket (shared with HBSS-3109):
+
+| Pin | Role |
+| --- | --- |
+| P6 | `WifiLED_n` (Wi-Fi status LED, inverted) |
+| P7 | `BL0937CF` (active-power pulses) |
+| P8 | `BL0937CF1` (V/I RMS pulses) |
+| P10 | `Btn` (pushbutton) |
+| P24 | `BL0937SEL` (CF1 V/I select) |
+| P26 | `Rel` (relay) |
+
+Import [`firmware/hombli-hbss-3200.json`](firmware/hombli-hbss-3200.json) in the
+OpenBeken Web App to apply it; the `BL0937` driver auto-starts from these roles.
+
+## Repo layout
+
+```
+firmware/        OpenBeken pin profile (hombli-hbss-3200.json) + reference autoexec.bat
+scripts/         flash-plug.sh (cloudcutter launcher), configure-openbeken.sh (HTTP config)
+docs/            RUNBOOK.md (as-built end to end) + troubleshooting.md
+```
+
+## Flow (summary)
+
+1. On `evox2`: install cloudcutter prerequisites, attach the dedicated USB Wi-Fi dongle, `loginctl enable-linger`.
+2. `scripts/flash-plug.sh` + put the plug into AP mode twice; `tuya-cloudcutter` detaches it from Tuya and flashes OpenBeken OTA.
+3. `scripts/configure-openbeken.sh` applies pins, MQTT, startup, baseline calibration, and Wi-Fi.
+4. On HAOS: Mosquitto add-on + MQTT integration; the plug auto-discovers as a switch + energy sensors; add it to the Energy Dashboard.
+
+See [`docs/RUNBOOK.md`](docs/RUNBOOK.md) for the full step-by-step and
+[`docs/troubleshooting.md`](docs/troubleshooting.md) for the traps.
+
+## As-built status (pilot plug)
+
+Hombli HBSS-3200 `7c:f6:66:97:19:26` is live and cloud-free:
+
+- OpenBeken `1.18.322` flashed OTA (stock fw was 1.3.5, `hombli-hbss-3109` profile).
+- On the LAN at `192.168.0.109`, MQTT connected to Mosquitto on HAOS.
+- Home Assistant device "Hombli Plug 1926" (`obk66971926`): relay `switch.obk66971926_1`
+  + voltage/current/power/apparent/reactive/power-factor + energy suite (20 entities).
+- Relay control validated both ways from HA; `sensor.obk66971926_energy_total` added to the Energy Dashboard.
+- Voltage calibrated (~231 V). Current/power calibration pending a known load.
+
+
+> Safety: never flash a plug while it is connected to mains. The OTA path does not
+> require opening the plug; the serial fallback does and involves mains-isolated low-voltage work only.

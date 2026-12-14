@@ -1,0 +1,22 @@
+{
+  "vendor": "hombli",
+  "bDetailed": "0",
+  "name": "Hombli Smart Swiss Socket HBSS-3200",
+  "model": "HBSS-3200",
+  "chip": "BK7231T",
+  "board": "WB2S",
+  "flags": "1024",
+  "keywords": ["hombli", "swiss", "socket", "energy", "bl0937", "wb2s"],
+  "pins": {
+    "6": "WifiLED_n;0;0",
+    "7": "BL0937CF;0;0",
+    "8": "BL0937CF1;0;0",
+    "10": "Btn;1;1",
+    "24": "BL0937SEL;0",
+    "26": "Rel;1"
+  },
+  "command": "",
+  "image": "",
+  "wiki": "https://www.elektroda.com/rtvforum/topic4173757.html",
+  "_note": "Pin map verified on the Hombli Smart Swiss Socket (HBSS-3109), same WB2S/BK7231T + BL0937 hardware as the HBSS-3200. Import via OpenBeken Web App -> Import. The BL0937 driver auto-starts once these pin roles are set. MQTT credentials and the 'energy in kWh' flag are configured separately (see docs/02-openbeken-config.md)."
+}
