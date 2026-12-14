@@ -58,16 +58,23 @@ docs/            RUNBOOK.md (as-built end to end) + troubleshooting.md
 See [`docs/RUNBOOK.md`](docs/RUNBOOK.md) for the full step-by-step and
 [`docs/troubleshooting.md`](docs/troubleshooting.md) for the traps.
 
-## As-built status (pilot plug)
+## As-built status
 
-Hombli HBSS-3200 `7c:f6:66:97:19:26` is live and cloud-free:
+Two Hombli HBSS-3200 plugs are live and cloud-free - OpenBeken `1.18.322`, flashed
+OTA via the `hombli-hbss-3109-smart-socket-v1.3.5` profile (stock fw 1.3.5), MQTT on
+Mosquitto/HAOS, 20 Home Assistant entities each (relay + voltage/current/power/
+apparent/reactive/power-factor + energy suite), relay control validated both ways,
+`energy_total` on the Energy Dashboard (heating/water sources untouched):
 
-- OpenBeken `1.18.322` flashed OTA (stock fw was 1.3.5, `hombli-hbss-3109` profile).
-- On the LAN at `192.168.0.109`, MQTT connected to Mosquitto on HAOS.
-- Home Assistant device "Hombli Plug 1926" (`obk66971926`): relay `switch.obk66971926_1`
-  + voltage/current/power/apparent/reactive/power-factor + energy suite (20 entities).
-- Relay control validated both ways from HA; `sensor.obk66971926_energy_total` added to the Energy Dashboard.
-- Voltage calibrated (~231 V). Current/power calibration pending a known load.
+| Plug | MAC | LAN IP | HA device | Entity base | Voltage |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `7c:f6:66:97:19:26` | `192.168.0.109` | "Aquarium Light Switch" | `obk66971926` (flashed before `ShortName`) | ~231 V |
+| 2 | `f8:17:2d:6e:91:e3` | `192.168.0.177` | "Hombli Plug 91e3" | `hombli_91e3` (clean - `ShortName` set pre-discovery) | ~229 V |
+
+Current/power calibration on both is pending a known load. Plug 2 took the
+`ShortName`-before-discovery path, so its entity ids are clean (`switch.hombli_91e3_1`);
+plug 1 kept its MAC-derived ids. See [`docs/troubleshooting.md`](docs/troubleshooting.md)
+for the Safe-Mode / placement traps hit on plug 2.
 
 
 > Safety: never flash a plug while it is connected to mains. The OTA path does not

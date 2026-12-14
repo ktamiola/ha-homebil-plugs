@@ -127,11 +127,23 @@ curl -s -G http://<plug>/cm --data-urlencode 'cmnd=CurrentSet 8.7'
 
 ## 6. Per-plug rollout checklist
 
-1. `ADAPTER=... ./scripts/flash-plug.sh`, do the two-stage AP-mode dance.
+1. `ADAPTER=... ./scripts/flash-plug.sh`, do the two-stage AP-mode dance
+   (plug within ~1-2 m of the dongle). Note the MAC printed at `Done.`
+   (`<mac>` -> AP `OpenBK7231T_<last4hex>`, `SHORTNAME hombli_<last2hex>`).
 2. Associate dongle to the new `OpenBK7231T_<mac>` AP (static IP).
 3. `PLUG_IP=192.168.4.1 SHORTNAME=hombli_<id> FRIENDLY="..." ... ./scripts/configure-openbeken.sh`
-   (unique `SHORTNAME` per plug).
-4. Confirm it joins Wi-Fi + MQTT, rename device, add its `energy_total` to the
-   Energy Dashboard, calibrate with a load.
+   (unique `SHORTNAME` per plug - set it here so entity_ids are clean).
+4. Confirm it joins Wi-Fi + MQTT (`State` -> `MqttCount`/`RSSI`), find it on the
+   LAN by MAC (`ip neigh | grep <mac prefix>`), rename device, add its
+   `energy_total` to the Energy Dashboard, calibrate with a load.
 
-See [troubleshooting.md](troubleshooting.md) for the traps encountered.
+> **Two rollout rules learned on plug 2 (`f8:17:2d:6e:91:e3`):**
+> - **First Wi-Fi join must be near the router.** Configuring next to the flashing
+>   host (far from the router) let the plug grab a lease once then drop the weak
+>   link and never reach MQTT. Onboarding is location-independent once it is on
+>   Wi-Fi + MQTT, so relocate afterwards.
+> - **Never rapid power-cycle a flashed plug.** The Tuya AP-mode dance does not
+>   apply to OpenBeken, and ~5 quick cycles trip **Safe Mode** (no Wi-Fi, no AP,
+>   invisible). Recover with one clean power cycle (off, ~10 s, on, leave it).
+
+See [troubleshooting.md](troubleshooting.md) for the full set of traps encountered.
